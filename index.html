@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering Drawing &amp; Activity Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f4c81'/%3E%3Cpath d='M7 22L14 10l5 7 6-9' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='8' r='2.5' fill='%2316a34a'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- PDF.js CDN for client-side PDF rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <h1 data-i18n="appTitle">Engineering Drawing &amp; Activity Tracker</h1>
+        <p data-i18n="appSubtitle">Interactive Spatial Drawing Canvas &amp; Execution Status</p>
+      </div>
+      <div class="header-actions">
+        <input type="file" id="drawingFileInput" accept=".pdf,.png,.jpg,.jpeg,.svg,.dwg,.rvt" hidden />
+        <button type="button" id="btnUploadDrawing" class="btn btn-primary" data-i18n="btnUploadDrawing">Upload Drawing</button>
+        <button type="button" id="btnExportPdfReport" class="btn" data-i18n="btnExportPdfReport">Export PDF Report</button>
+        <button type="button" id="btnStatusManager" class="btn" data-i18n="btnStatusManager">Statuses &amp; Colors</button>
+        <button type="button" id="btnResetSample" class="btn" data-i18n="btnResetSample">Reset Sample Plan</button>
+        <button type="button" id="btnLangToggle" class="btn" data-i18n="langToggle">العربية</button>
+        <div class="corner-menu-wrap">
+          <button type="button" id="btnDataCornerMenu" class="btn btn-icon" aria-haspopup="true" aria-expanded="false" title="Import / Export JSON">⇄</button>
+          <div id="dataCornerMenu" class="corner-menu" role="menu">
+            <button type="button" id="btnExportJson" class="corner-menu-item" role="menuitem" data-i18n="btnExportJson">Export JSON</button>
+            <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+            <button type="button" id="btnImportJson" class="corner-menu-item" role="menuitem" data-i18n="btnImportJson">Import JSON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="project-switcher-bar">
+      <div class="project-switcher-left">
+        <label for="projectSelect" data-i18n="projectSwitcherLabel">Active Project</label>
+        <select id="projectSelect" class="project-select"></select>
+        <button type="button" id="btnNewProject" class="btn btn-sm btn-primary" data-i18n="btnNewProject">+ New Project</button>
+        <button type="button" id="btnDeleteProject" class="btn btn-sm btn-danger" data-i18n="btnDeleteProject">Delete Project</button>
+      </div>
+    </div>
+
+    <div class="project-meta">
+      <div class="meta-field">
+        <label for="projectNameInput" data-i18n="projectNameLabel">Project Name</label>
+        <input type="text" id="projectNameInput" />
+      </div>
+      <div class="meta-field">
+        <label for="projectCodeInput" data-i18n="projectCodeLabel">Project Code / Location</label>
+        <input type="text" id="projectCodeInput" class="ltr-isolate" />
+      </div>
+      <div class="meta-field">
+        <label for="reportingDateInput" data-i18n="reportingDateLabel">Reporting Date</label>
+        <input type="date" id="reportingDateInput" class="ltr-isolate" />
+      </div>
+    </div>
+
+    <div id="kpiStrip" class="kpi-strip"></div>
+  </header>
+
+  <div id="noticeBanner" class="notice-banner" role="alert">
+    <div>
+      <strong id="noticeTitle"></strong>
+      <p id="noticeBody"></p>
+    </div>
+    <button type="button" id="btnCloseNotice" class="btn btn-sm">✕</button>
+  </div>
+
+  <main class="workspace">
+    <section class="drawing-section">
+      <div class="sheets-bar">
+        <span class="sheets-label" data-i18n="sheetsLabel">Drawing Sheets:</span>
+        <div id="sheetTabs" class="sheet-tabs"></div>
+        <div class="sheet-actions">
+          <button type="button" id="btnAddSheet" class="btn btn-sm btn-primary" data-i18n="btnAddSheet">+ Add Sheet</button>
+          <button type="button" id="btnReplaceDrawing" class="btn btn-sm" data-i18n="btnReplaceDrawing">Replace Drawing</button>
+          <button type="button" id="btnRenameSheet" class="btn btn-sm" data-i18n="btnRenameSheet">Rename</button>
+          <button type="button" id="btnDeleteSheet" class="btn btn-sm btn-danger" data-i18n="btnDeleteSheet">Delete Sheet</button>
+        </div>
+      </div>
+
+      <div class="drawing-toolbar">
+        <div id="groupSelectDraw" class="tool-section" role="group" aria-labelledby="lblSelectDraw">
+          <span id="lblSelectDraw" class="tool-section-label" data-i18n="groupSelectDraw">Selection &amp; Drawing</span>
+          <div class="tool-group">
+            <button type="button" class="btn btn-sm active" data-tool="select" data-i18n="toolSelect">Select</button>
+            <button type="button" class="btn btn-sm" data-tool="pin" data-i18n="toolPin">Pin / Marker</button>
+            <button type="button" class="btn btn-sm" data-tool="polyline" data-i18n="toolPolyline">Polyline</button>
+            <button type="button" class="btn btn-sm" data-tool="polygon" data-i18n="toolPolygon">Polygon</button>
+            <button type="button" id="btnFinishShape" class="btn btn-sm btn-primary" style="display:none" data-i18n="btnFinishShape">Finish Shape</button>
+            <button type="button" id="btnUndoPoint" class="btn btn-sm" style="display:none" data-i18n="btnUndoPoint">Undo Point</button>
+            <button type="button" id="btnCancelDraw" class="btn btn-sm btn-danger" style="display:none" data-i18n="btnCancelDraw">Cancel (Esc)</button>
+            <div id="polylineStrokeControl" class="stroke-control" style="display:none">
+              <label for="toolbarStrokeWidthInput" data-i18n="strokeWidthLabel">Line Width (px)</label>
+              <button type="button" class="btn btn-sm stroke-preset ltr-isolate" data-stroke="2">2</button>
+              <button type="button" class="btn btn-sm stroke-preset ltr-isolate active" data-stroke="5">5</button>
+              <button type="button" class="btn btn-sm stroke-preset ltr-isolate" data-stroke="8">8</button>
+              <button type="button" class="btn btn-sm stroke-preset ltr-isolate" data-stroke="12">12</button>
+              <input type="number" id="toolbarStrokeWidthInput" class="stroke-number-input ltr-isolate" min="1" max="30" step="1" value="5" />
+            </div>
+          </div>
+        </div>
+
+        <div id="groupEditCombine" class="tool-section" role="group" aria-labelledby="lblEditCombine">
+          <span id="lblEditCombine" class="tool-section-label" data-i18n="groupEditCombine">Edit &amp; Combine</span>
+          <div class="tool-group">
+            <button type="button" id="btnMultiSelect" class="btn btn-sm" data-i18n="btnMultiSelect">Multi-Select</button>
+            <span id="selectionCountBadge" class="zoom-readout ltr-isolate" style="display:none">0</span>
+            <button type="button" id="btnJoinElements" class="btn btn-sm btn-primary" disabled data-i18n="btnJoinElements">Join</button>
+            <button type="button" id="btnExplodeElement" class="btn btn-sm" disabled data-i18n="btnExplodeElement">Explode</button>
+            <button type="button" id="btnEditShape" class="btn btn-sm" disabled data-i18n="btnEditShape">Edit Shape</button>
+            <button type="button" id="btnUndoEdit" class="btn btn-sm" style="display:none" disabled data-i18n="btnUndoEdit">Undo</button>
+            <button type="button" id="btnCancelShapeEdit" class="btn btn-sm btn-danger" style="display:none" data-i18n="btnCancelShapeEdit">Cancel Edit</button>
+          </div>
+        </div>
+
+        <div id="groupViewControls" class="tool-section" role="group" aria-labelledby="lblViewControls">
+          <span id="lblViewControls" class="tool-section-label" data-i18n="groupViewControls">View &amp; Display</span>
+          <div class="tool-group">
+            <div id="pdfControls" class="pdf-controls">
+              <span data-i18n="pdfPageLabel">PDF Page:</span>
+              <button type="button" id="btnPdfPrev" class="btn btn-sm">‹</button>
+              <span id="pdfPageReadout" class="ltr-isolate">1 / 1</span>
+              <button type="button" id="btnPdfNext" class="btn btn-sm">›</button>
+            </div>
+            <button type="button" id="btnZoomOut" class="btn btn-sm" data-i18n="btnZoomOut">−</button>
+            <span id="zoomReadout" class="zoom-readout ltr-isolate">100%</span>
+            <button type="button" id="btnZoomIn" class="btn btn-sm" data-i18n="btnZoomIn">+</button>
+            <button type="button" id="btnFitView" class="btn btn-sm" data-i18n="btnFitView">Fit View</button>
+            <button type="button" id="btnRotateCcw" class="btn btn-sm ltr-isolate" data-i18n="btnRotateCcw">↺ 90°</button>
+            <button type="button" id="btnRotateReset" class="btn btn-sm ltr-isolate"><span id="rotationReadout">0°</span></button>
+            <button type="button" id="btnRotateCw" class="btn btn-sm ltr-isolate" data-i18n="btnRotateCw">↻ 90°</button>
+            <div id="fillOpacityControl" class="stroke-control">
+              <label for="fillOpacityRange" data-i18n="fillOpacityLabel">Fill Opacity</label>
+              <input type="range" id="fillOpacityRange" class="opacity-range" min="10" max="100" step="5" value="45" />
+              <span id="fillOpacityReadout" class="zoom-readout ltr-isolate">45%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="drawingHint" class="drawing-hint"></div>
+
+      <div id="viewport" class="viewport">
+        <div id="stage" class="stage">
+          <img id="drawingImg" class="drawing-img" alt="Project Drawing" draggable="false" />
+          <svg id="overlaySvg" class="overlay-svg"></svg>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar-panel">
+      <div class="card-panel">
+        <h2 data-i18n="sidebarElementsTitle">Drawn Elements</h2>
+        <div class="filter-bar">
+          <input type="search" id="searchInput" class="filter-input" placeholder="Search code or name..." />
+          <div class="filter-row">
+            <select id="statusFilterSelect" class="filter-select"></select>
+            <select id="filterModeSelect" class="filter-select">
+              <option value="highlight" data-i18n="modeHighlight">Highlight Matches</option>
+              <option value="hide" data-i18n="modeHide">Hide Non-Matching</option>
+            </select>
+          </div>
+        </div>
+        <div id="elementsList" class="elements-list"></div>
+      </div>
+
+      <div class="card-panel">
+        <h2 data-i18n="inspectorTitle">Element Inspector</h2>
+        <div id="inspectorBody"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Replace Drawing Choice Modal -->
+  <div id="modalReplaceDrawing" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 data-i18n="modalReplaceTitle">Replace Sheet Background Drawing</h3>
+        <button type="button" class="btn btn-sm modal-close" data-close="modalReplaceDrawing">✕</button>
+      </div>
+      <p data-i18n="modalReplaceDesc">This sheet already has drawn elements. Would you like to keep them on the new drawing or clear them?</p>
+      <div class="modal-footer">
+        <button type="button" id="btnKeepElements" class="btn btn-primary" data-i18n="btnKeepElements">Keep Existing Elements</button>
+        <button type="button" id="btnClearElements" class="btn btn-danger" data-i18n="btnClearElements">Clear Existing Elements</button>
+        <button type="button" class="btn modal-close" data-close="modalReplaceDrawing" data-i18n="btnCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status & Color Manager Modal -->
+  <div id="modalStatuses" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 data-i18n="modalStatusTitle">Status &amp; Color Manager</h3>
+        <button type="button" class="btn btn-sm modal-close" data-close="modalStatuses">✕</button>
+      </div>
+      <div id="statusManagerList" class="manager-list"></div>
+      <button type="button" id="btnAddStatusRow" class="btn btn-sm btn-primary" data-i18n="btnAddStatus">+ Add Status</button>
+      <div class="modal-footer">
+        <button type="button" class="btn modal-close" data-close="modalStatuses" data-i18n="btnClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script src="layout-engine.js"></script>
+  <script src="app.js"></script>
+
+  <!-- Dedicated Print-Ready Executive Sheet Report -->
+  <section id="printReportSection" class="print-report" aria-hidden="true">
+    <div class="print-header">
+      <h1 data-i18n="printReportTitle">Executive Sheet Status Report</h1>
+      <div id="printMetaGrid" class="print-meta-grid"></div>
+    </div>
+    <div id="printKpiRow" class="print-kpi-row"></div>
+    <div id="printSnapshotWrap" class="print-snapshot-wrap">
+      <div id="printSnapshotStage" class="print-snapshot-stage"></div>
+    </div>
+    <div id="printTableSection" class="print-table-section">
+      <h2 data-i18n="printElementsTableTitle">Sheet Elements &amp; Execution Stages</h2>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th data-i18n="colCode">Code</th>
+            <th data-i18n="colName">Element</th>
+            <th data-i18n="colStatus">Execution Stage / Status</th>
+          </tr>
+        </thead>
+        <tbody id="printElementsTbody"></tbody>
+      </table>
+    </div>
+  </section>
+</body>
+</html>
